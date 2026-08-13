@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local model / DB cache (mounted as volumes in production)
+.hf_cache/
+.st_cache/
+chroma_db/
+nltk_data/
+
+# Dev tooling
+.git/
+.gitignore
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Docs / misc
+*.md
+LICENSE

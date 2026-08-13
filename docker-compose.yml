@@ -1,0 +1,47 @@
+services:
+  rag-playground:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: rag-playground:latest
+    container_name: rag-playground
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=false
+      - DEFAULT_EMBEDDING_MODEL=all-MiniLM-L6-v2
+      - DEFAULT_CHUNK_SIZE=512
+      - DEFAULT_CHUNK_OVERLAP=64
+      - DEFAULT_TOP_K=5
+      - MAX_UPLOAD_SIZE_MB=50
+      - HF_HOME=/app/.hf_cache
+      - SENTENCE_TRANSFORMERS_HOME=/app/.st_cache
+      - NLTK_DATA=/app/nltk_data
+      - CHROMA_PERSIST_DIRECTORY=/app/chroma_db
+    volumes:
+      # Persist downloaded models across restarts
+      - hf_cache:/app/.hf_cache
+      - st_cache:/app/.st_cache
+      - chroma_data:/app/chroma_db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
+
+volumes:
+  hf_cache:
+    driver: local
+  st_cache:
+    driver: local
+  chroma_data:
+    driver: local

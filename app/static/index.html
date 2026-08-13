@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Playground</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- ===== HEADER ===== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">⚡</span>
+        <span class="brand-name">RAG Playground</span>
+        <span class="brand-tag">Engineer's Toolkit</span>
+      </div>
+      <nav class="tab-nav">
+        <button class="tab-btn active" data-tab="chunker">Chunker</button>
+        <button class="tab-btn" data-tab="search">Search</button>
+        <button class="tab-btn" data-tab="compare">Compare</button>
+        <button class="tab-btn" data-tab="metrics">Metrics</button>
+      </nav>
+      <div class="header-status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== MAIN ===== -->
+  <main class="app-main">
+
+    <!-- ── TAB: CHUNKER ─────────────────────────────────────────────────── -->
+    <section class="tab-panel active" id="tab-chunker">
+      <div class="panel-grid">
+
+        <!-- LEFT: Controls -->
+        <div class="panel-col controls-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Document Input</h2>
+              <label class="upload-btn">
+                <input type="file" id="fileUpload" accept=".txt,.pdf,.docx,.md,.html,.py,.js,.ts" hidden />
+                <span>📂 Upload File</span>
+              </label>
+            </div>
+            <textarea
+              id="textInput"
+              class="text-input"
+              placeholder="Paste your text here or upload a document above…"
+              rows="10"
+            ></textarea>
+            <div class="doc-meta" id="docMeta" style="display:none">
+              <span id="docType" class="badge badge-blue"></span>
+              <span id="docCharCount" class="text-muted"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-header">Chunking Strategy</h2>
+            <div class="form-grid">
+              <label class="form-label">Strategy
+                <select id="strategySelect" class="form-control"></select>
+              </label>
+              <label class="form-label">Embedding Model
+                <select id="modelSelect" class="form-control"></select>
+              </label>
+            </div>
+            <p id="strategyDesc" class="strategy-desc text-muted"></p>
+
+            <!-- Dynamic params -->
+            <div id="paramsFixed" class="param-group">
+              <div class="form-grid">
+                <label class="form-label">Chunk Size (chars)
+                  <input type="number" id="chunkSize" class="form-control" value="512" min="50" max="8192" />
+                </label>
+                <label class="form-label">Overlap (chars)
+                  <input type="number" id="overlap" class="form-control" value="64" min="0" max="2048" />
+                </label>
+              </div>
+            </div>
+            <div id="paramsSentence" class="param-group hidden">
+              <div class="form-grid">
+                <label class="form-label">Sentences / Chunk
+                  <input type="number" id="sentencesPerChunk" class="form-control" value="5" min="1" max="50" />
+                </label>
+                <label class="form-label">Overlap Sentences
+                  <input type="number" id="overlapSentences" class="form-control" value="1" min="0" max="10" />
+                </label>
+              </div>
+            </div>
+            <div id="paramsToken" class="param-group hidden">
+              <div class="form-grid">
+                <label class="form-label">Max Tokens
+                  <input type="number" id="maxTokens" class="form-control" value="256" min="32" max="4096" />
+                </label>
+                <label class="form-label">Overlap Tokens
+                  <input type="number" id="overlapTokens" class="form-control" value="32" min="0" max="512" />
+                </label>
+              </div>
+            </div>
+            <div id="paramsSemantic" class="param-group hidden">
+              <div class="form-grid">
+                <label class="form-label">Chunk Size (chars)
+                  <input type="number" id="semanticChunkSize" class="form-control" value="512" min="50" max="8192" />
+                </label>
+                <label class="form-label">Similarity Threshold
+                  <input type="number" id="simThreshold" class="form-control" value="0.5" min="0" max="1" step="0.05" />
+                </label>
+              </div>
+            </div>
+            <div id="paramsHierarchical" class="param-group hidden">
+              <div class="form-grid">
+                <label class="form-label">Parent Chunk Size
+                  <input type="number" id="parentChunkSize" class="form-control" value="1024" min="100" max="16384" />
+                </label>
+                <label class="form-label">Child Chunk Size
+                  <input type="number" id="childChunkSize" class="form-control" value="256" min="32" max="4096" />
+                </label>
+              </div>
+            </div>
+
+            <button id="chunkBtn" class="btn btn-primary btn-full" onclick="runChunking()">
+              ⚡ Chunk &amp; Index
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT: Results -->
+        <div class="panel-col results-col">
+          <!-- Metrics summary strip -->
+          <div id="metricsStrip" class="metrics-strip hidden">
+            <div class="metric-pill" id="mChunkCount"></div>
+            <div class="metric-pill" id="mAvgLen"></div>
+            <div class="metric-pill" id="mCoverage"></div>
+            <div class="metric-pill" id="mCoherence"></div>
+            <div class="metric-pill" id="mQuality"></div>
+            <div class="metric-pill recommendation" id="mRecommendation"></div>
+          </div>
+
+          <!-- Strategy scores bar chart -->
+          <div id="strategyScoresCard" class="card hidden">
+            <h3 class="card-header">Strategy Suitability Scores</h3>
+            <div id="strategyScoresChart" class="bar-chart"></div>
+          </div>
+
+          <!-- Chunks list -->
+          <div class="card" id="chunksCard">
+            <div class="card-header">
+              <h3>Chunks <span id="chunksBadge" class="badge badge-blue hidden"></span></h3>
+              <div class="chunk-controls">
+                <input type="text" id="chunkSearch" class="search-input" placeholder="Filter chunks…" oninput="filterChunks()" />
+                <label class="toggle-label">
+                  <input type="checkbox" id="showMetaToggle" onchange="renderChunks()" /> Show metadata
+                </label>
+              </div>
+            </div>
+            <div id="chunksContainer" class="chunks-container">
+              <div class="empty-state">Configure a strategy and click <strong>Chunk &amp; Index</strong> to get started.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB: SEARCH ──────────────────────────────────────────────────── -->
+    <section class="tab-panel hidden" id="tab-search">
+      <div class="panel-grid">
+        <div class="panel-col controls-col">
+          <div class="card">
+            <h2 class="card-header">Similarity Search</h2>
+
+            <div class="session-info" id="searchSessionInfo">
+              <span class="text-muted">No session active. Chunk a document first.</span>
+            </div>
+
+            <label class="form-label">Query
+              <textarea id="searchQuery" class="form-control" rows="4"
+                placeholder="Enter your search query…"></textarea>
+            </label>
+
+            <div class="form-grid">
+              <label class="form-label">Search Type
+                <select id="searchType" class="form-control" onchange="toggleAlpha()">
+                  <option value="dense">Dense (Vector)</option>
+                  <option value="sparse">Sparse (BM25)</option>
+                  <option value="hybrid">Hybrid (RRF)</option>
+                </select>
+              </label>
+              <label class="form-label">Top K
+                <input type="number" id="topK" class="form-control" value="5" min="1" max="50" />
+              </label>
+            </div>
+
+            <div id="alphaRow" class="form-label hidden">
+              Alpha (Dense weight)
+              <div class="slider-row">
+                <input type="range" id="alphaSlider" min="0" max="1" step="0.05" value="0.5"
+                  oninput="document.getElementById('alphaVal').textContent=this.value" />
+                <span id="alphaVal" class="badge badge-blue">0.5</span>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-full" onclick="runSearch()">🔍 Search</button>
+          </div>
+        </div>
+
+        <div class="panel-col results-col">
+          <div class="card">
+            <h3 class="card-header">Search Results <span id="searchResultsBadge" class="badge badge-blue hidden"></span></h3>
+            <div id="searchResults" class="search-results">
+              <div class="empty-state">Run a search to see results here.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB: COMPARE ─────────────────────────────────────────────────── -->
+    <section class="tab-panel hidden" id="tab-compare">
+      <div class="panel-grid">
+        <div class="panel-col controls-col">
+          <div class="card">
+            <h2 class="card-header">Strategy Comparison</h2>
+
+            <label class="form-label">Text to Compare
+              <textarea id="compareText" class="form-control" rows="8"
+                placeholder="Paste text to compare across strategies…"></textarea>
+            </label>
+
+            <label class="form-label">Strategies to Compare</label>
+            <div id="strategyCheckboxes" class="checkbox-grid"></div>
+
+            <div class="form-grid" style="margin-top:12px">
+              <label class="form-label">Chunk Size
+                <input type="number" id="compareChunkSize" class="form-control" value="512" min="50" max="8192" />
+              </label>
+              <label class="form-label">Embedding Model
+                <select id="compareModel" class="form-control"></select>
+              </label>
+            </div>
+
+            <button class="btn btn-primary btn-full" onclick="runCompare()">📊 Compare Strategies</button>
+          </div>
+        </div>
+
+        <div class="panel-col results-col">
+          <div id="compareResults" class="compare-results">
+            <div class="empty-state">Select strategies and click Compare to analyse.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB: METRICS ─────────────────────────────────────────────────── -->
+    <section class="tab-panel hidden" id="tab-metrics">
+      <div class="card">
+        <h2 class="card-header">Chunk Quality Metrics</h2>
+        <div id="metricsDetail" class="metrics-detail">
+          <div class="empty-state">Chunk a document first to see detailed metrics.</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== TOAST ===== -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- ===== LOADING OVERLAY ===== -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <p id="loadingMsg">Processing…</p>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

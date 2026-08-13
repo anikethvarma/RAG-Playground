@@ -1,0 +1,4 @@
+# CPU-only PyTorch slim wheel (~700MB vs 2GB for the default)
+# Must be installed BEFORE sentence-transformers
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.3.1+cpu
