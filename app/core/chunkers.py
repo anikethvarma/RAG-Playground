@@ -26,8 +26,13 @@ from loguru import logger
 for _pkg in ("punkt", "punkt_tab"):
     try:
         nltk.data.find(f"tokenizers/{_pkg}")
-    except LookupError:
-        nltk.download(_pkg, quiet=True)
+    except (LookupError, OSError):
+        # OSError can be raised if the path exists but isn't a valid directory structure
+        try:
+            nltk.download(_pkg, quiet=True)
+        except Exception as e:
+            logger.warning(f"Failed to download NLTK {_pkg}: {e}")
+            pass
 
 
 # ---------------------------------------------------------------------------

@@ -12,6 +12,9 @@ const state = {
   currentChunks: [],
   currentMetrics: null,
   filteredChunks: [],
+  // Full document text from upload (not truncated)
+  uploadedFullText: null,
+  uploadedDocType: null,
 };
 
 // ── API helpers ──────────────────────────────────────────────────
@@ -157,6 +160,13 @@ function updateParamVisibility() {
 // ── File upload ──────────────────────────────────────────────────
 
 function setupFileUpload() {
+  // Clear stored upload text if the user manually edits the textarea
+  document.getElementById('textInput').addEventListener('input', () => {
+    state.uploadedFullText = null;
+    state.uploadedDocType = null;
+    document.getElementById('docMeta').style.display = 'none';
+  });
+
   document.getElementById('fileUpload').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -165,20 +175,26 @@ function setupFileUpload() {
       const fd = new FormData();
       fd.append('file', file);
       const res = await api('POST', '/api/upload', fd, true);
-      document.getElementById('textInput').value = res.preview + (res.char_count > 500 ? '\n\n[…truncated in preview, full text loaded]' : '');
-      // Store full text in a data attribute for chunking
-      document.getElementById('textInput').dataset.fullText = '';  // cleared; upload uses session
+
+      // Store the full text — this is what runChunking() will use
+      state.uploadedFullText = res.full_text;
+      state.uploadedDocType = res.doc_type;
+
+      // Show full text in textarea for reference (user can read/scroll it)
+      document.getElementById('textInput').value = res.full_text;
+
       showDocMeta(res.doc_type, res.char_count);
-      // Pre-fill compare text
-      document.getElementById('compareText').value = res.preview.substring(0, 2000);
-      toast(`Uploaded: ${file.name} (${formatNum(res.char_count)} chars, type: ${res.doc_type})`, 'success');
-      // Store session from upload
-      state.uploadSession = res.session_id;
-      state.uploadText = null; // will re-fetch when needed
+
+      // Pre-fill compare tab with full text (it supports any size)
+      document.getElementById('compareText').value = res.full_text;
+
+      toast(`Uploaded: ${file.name} · ${formatNum(res.char_count)} chars · type: ${res.doc_type}`, 'success');
     } catch (err) {
       toast(`Upload failed: ${err.message}`, 'error');
     } finally {
       hideLoading();
+      // Reset file input so re-uploading the same file triggers change again
+      e.target.value = '';
     }
   });
 }
@@ -193,11 +209,15 @@ function showDocMeta(docType, charCount) {
 // ── Chunking ─────────────────────────────────────────────────────
 
 async function runChunking() {
-  const text = document.getElementById('textInput').value.trim();
+  // Use the full uploaded text if available; otherwise use whatever is in the textarea
+  const text = (state.uploadedFullText || document.getElementById('textInput').value).trim();
   if (!text) { toast('Please enter some text first.', 'error'); return; }
 
   const strategy = document.getElementById('strategySelect').value;
   showLoading(`Chunking with "${strategy}"…`);
+
+  // Pass detected doc_type from upload if available
+  const docType = state.uploadedDocType || 'text';
 
   const payload = {
     text,
@@ -211,13 +231,13 @@ async function runChunking() {
     parent_chunk_size: +document.getElementById('parentChunkSize').value,
     child_chunk_size: +document.getElementById('childChunkSize').value,
     similarity_threshold: +document.getElementById('simThreshold').value,
-    semantic_chunk_size: +document.getElementById('semanticChunkSize').value,
     embedding_model: document.getElementById('modelSelect').value,
-    doc_type: 'text',
+    doc_type: docType,
+    // chunk_size is overridden below for semantic
+    chunk_size: strategy === 'semantic'
+      ? +document.getElementById('semanticChunkSize').value
+      : +document.getElementById('chunkSize').value,
   };
-
-  // Use semantic_chunk_size for semantic strategy
-  if (strategy === 'semantic') payload.chunk_size = payload.semantic_chunk_size;
 
   try {
     const res = await api('POST', '/api/chunk', payload);

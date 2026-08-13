@@ -35,16 +35,16 @@ RUN pip install --no-cache-dir -r requirements.txt
 # ── Application source ─────────────────────────────────────────────
 COPY app/ ./app/
 
-RUN mkdir -p /app/chroma_db /app/nltk_data /app/.hf_cache /app/.st_cache && \
-    chown -R raguser:raguser /app
-
-USER raguser
-
-# Pre-download NLTK tokenizer data
+# Pre-download NLTK tokenizer data (as root to avoid permissions issues)
 RUN python -c "\
 import nltk; \
 nltk.download('punkt',     download_dir='/app/nltk_data', quiet=True); \
 nltk.download('punkt_tab', download_dir='/app/nltk_data', quiet=True)"
+
+RUN mkdir -p /app/chroma_db /app/nltk_data /app/.hf_cache /app/.st_cache && \
+    chown -R raguser:raguser /app
+
+USER raguser
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

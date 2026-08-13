@@ -195,6 +195,7 @@ async def upload_document(file: UploadFile = File(...)):
         doc_type=doc_type,
         char_count=len(text),
         preview=text[:500],
+        full_text=text,
         message="Document parsed successfully. Use /api/chunk to chunk and index.",
     )
 

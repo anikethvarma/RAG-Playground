@@ -67,6 +67,7 @@ class UploadResponse(BaseModel):
     doc_type: str
     char_count: int
     preview: str
+    full_text: str
     message: str
 
 

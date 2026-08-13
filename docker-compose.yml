@@ -3,7 +3,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: runtime
     image: rag-playground:latest
     container_name: rag-playground
     ports:
